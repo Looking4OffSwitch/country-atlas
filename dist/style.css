@@ -246,21 +246,41 @@ progress::-moz-progress-bar { background: #25896e; border-radius: 999px; }
 .map-pin.map-missed .pin-dot { fill: #a74f33; stroke: white; stroke-width: 1.5; }
 .map-pin.map-clickable:hover .pin-dot, .map-pin.map-picked .pin-dot { fill: #14589e; stroke: white; stroke-width: 1.5; }
 .map-pin.map-target:not(.map-emphasis):not(:hover) .pin-dot { fill: #4a8d7a; }
-.map-labels { pointer-events: none; }
+.map-labels {
+  /* Treat the label foreground and backing as one palette in auto-dark browsers. */
+  color-scheme: only light;
+  pointer-events: none;
+  --label-paper: #142b34;
+  --label-emphasis-paper: #075246;
+  --label-ink: #fff;
+  --label-edge: #e2f2f4;
+  --label-leader: var(--label-paper);
+  --label-leader-edge: var(--label-edge);
+}
+.map-label-background { fill: var(--label-paper); stroke: var(--label-edge); stroke-width: 1px; }
+.map-label-emphasis .map-label-background { fill: var(--label-emphasis-paper); stroke-width: 2px; }
 .map-labels text {
-  fill: #153649;
-  stroke: #f8fcff;
-  stroke-width: 3px;
-  stroke-linejoin: round;
-  paint-order: stroke fill;
-  font-size: 14px;
+  fill: var(--label-ink);
+  font-size: 1rem;
   font-weight: 700;
   text-anchor: middle;
   dominant-baseline: central;
 }
-.map-labels .map-label-emphasis text { fill: var(--green-dark); font-weight: 800; }
-.map-labels line { stroke: #486778; stroke-width: 1.25px; }
-.map-labels circle { fill: #486778; stroke: white; stroke-width: .8px; }
+.map-labels .map-label-emphasis text { font-weight: 800; }
+.map-label-leader path { fill: none; stroke: var(--label-leader); stroke-width: 1.5px; }
+.map-label-leader .map-label-leader-edge { stroke: var(--label-leader-edge); stroke-width: 3.5px; }
+.map-labels circle { fill: var(--label-paper); stroke: var(--label-edge); stroke-width: 1px; }
+@media (forced-colors: active) {
+  .map-labels {
+    forced-color-adjust: none;
+    --label-paper: Canvas;
+    --label-emphasis-paper: Canvas;
+    --label-ink: CanvasText;
+    --label-edge: CanvasText;
+    --label-leader: CanvasText;
+    --label-leader-edge: Canvas;
+  }
+}
 .map-credit { padding: 2px 4px; position: absolute; bottom: 5px; right: 6px; background: #f4faffd9; color: #496279; font-size: .72rem; pointer-events: none; border-radius: 3px; }
 .map-instructions { display: flex; align-items: center; gap: 7px; font-size: .87rem; color: var(--muted); padding: 12px 15px; }
 .map-crosshair { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; border: 1px dashed #0c4061; border-radius: 50%; pointer-events: none; transform: translate(-50%, -50%); display: none; }
@@ -297,6 +317,10 @@ progress::-moz-progress-bar { background: #25896e; border-radius: 999px; }
   .feature-copy { padding-left: 17px; }
 }
 @media (max-width: 760px) {
+  .top-inner { grid-template-columns: minmax(0, 1fr) auto; min-height: 0; padding-top: 10px; }
+  .topbar nav { grid-column: 1 / -1; grid-row: 2; justify-content: center; flex-wrap: wrap; gap: 8px; padding-bottom: 8px; }
+  .brand span { overflow-wrap: anywhere; }
+  .profile { grid-column: 2; grid-row: 1; }
   .shell { width: calc(100% - 32px); }
   main { padding-top: 16px; }
   .top-inner { min-height: 64px; gap: 8px; }
@@ -332,10 +356,7 @@ progress::-moz-progress-bar { background: #25896e; border-radius: 999px; }
   .question-label { margin-top: 0; }
 }
 @media (max-width: 430px) {
-  .top-inner { grid-template-columns: 1fr auto; min-height: 0; padding-top: 10px; }
-  .topbar nav { grid-column: 1 / -1; grid-row: 2; justify-content: center; gap: 8px; padding-bottom: 8px; }
   .topbar nav a { padding-inline: 13px; }
-  .profile { grid-column: 2; grid-row: 1; }
   .hero { min-height: 313px; }
   .hero-copy { width: 94%; }
   .hero p { max-width: 270px; }
@@ -350,6 +371,10 @@ progress::-moz-progress-bar { background: #25896e; border-radius: 999px; }
   .quiz-meter { gap: 6px; font-size: .77rem; }
   .quiz-header .button { font-size: .8rem; padding-inline: 7px; }
   .interactive-map { aspect-ratio: 1.4; }
+  .study-map .interactive-map { min-height: 320px; }
+}
+@media (max-width: 360px) {
+  .study-map .interactive-map { min-height: 375px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }

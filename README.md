@@ -23,3 +23,7 @@ Guest progress stays in the current browser. Creating an account lets a learner 
 Create a public repository application with the Docker Compose build pack and `/compose.yaml`. Configure an HTTPS domain for service `atlas` on container port 3000. The Compose definition mounts a named volume at `/app/data`, which holds both the accounts and progress database. Keep that volume across deployments and include it in backups. The Dockerfile uses HTTPS-only session cookies in production, and `/health` is available for health checks.
 
 Map data comes from [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/). The DM Sans font license is included in the assets.
+
+## Map readability
+
+Use solid label backgrounds and check the foreground against the label surface at a minimum contrast ratio of 4.5:1. Keep country names as scalable text and retain the lesson’s country list as a second way to read and select them. When changing map styles, check a dense region on desktop and mobile, browser zoom at 200%, and dark and forced colors. Verify that practice feedback reveals the answer and recall prompts stay unlabeled. See [WCAG guidance on minimum contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) and [text resizing](https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html).

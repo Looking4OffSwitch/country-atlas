@@ -71,6 +71,22 @@ function anchorOnLand(shape, [x, y]) {
   return [x, y];
 }
 
+function sizeLabel(text, name, compact) {
+  const split = compact && name.length > 22 ? name.lastIndexOf(' ', Math.ceil(name.length / 2)) : -1;
+  const rows = split > 0 ? [name.slice(0, split), name.slice(split + 1)] : [name];
+  if (text.childElementCount !== rows.length) {
+    text.replaceChildren(...rows.map((row, index) => {
+      const line = document.createElementNS(svgNamespace, 'tspan');
+      line.textContent = index === 0 && rows.length > 1 ? row + ' ' : row;
+      return line;
+    }));
+  }
+  const lines = Array.from(text.children);
+  const fontSize = Number.parseFloat(getComputedStyle(text).fontSize);
+  return { lines, lineHeight: fontSize * 1.15, halfWidth: Math.max(...lines.map(line => line.getComputedTextLength())) / 2 + 6,
+    halfHeight: fontSize * .575 * lines.length + 3 };
+}
+
 function makeLabels(svg, mode, codes, highlight) {
   const layer = document.createElementNS(svgNamespace, 'g');
   layer.classList.add('map-labels');
@@ -84,13 +100,12 @@ function makeLabels(svg, mode, codes, highlight) {
     const [id, , , pin, center] = feature;
     const group = document.createElementNS(svgNamespace, 'g');
     group.classList.toggle('map-label-emphasis', code === highlight);
-    group.innerHTML = '<line/><circle r="2.3"/><text/>';
-    const [line, dot, text] = group.children;
-    text.textContent = atlas.countries[code].name;
+    group.innerHTML = '<g class="map-label-leader"><path class="map-label-leader-edge"/><path/></g><circle r="2.5"/><rect class="map-label-background" rx="4"/><text/>';
+    const [leader, dot, background, text] = group.children;
     const shape = document.getElementById(`geo-${mode}-${id}`);
     const anchor = pin ?? (shape ? anchorOnLand(shape, center) : center);
     layer.append(group);
-    labels.push({ group, line, dot, text, anchor, shape, pin });
+    labels.push({ group, leader, dot, background, text, name: atlas.countries[code].name, anchor, shape, pin });
   }
   svg.append(layer);
   return { layer, labels };
@@ -109,16 +124,15 @@ function placeLabels({ layer, labels }, box, rect, controls, scale) {
   const positioned = labels.map(label => {
     const [x, y] = label.anchor;
     return { ...label, x: (x - box[0]) * scale + offsetX, y: (y - box[1]) * scale + offsetY,
-      halfWidth: label.text.getComputedTextLength() / 2 + 4 };
+      ...sizeLabel(label.text, label.name, rect.width < 360) };
   });
 
-  for (const { group, line, dot, text, anchor, shape, pin, x, y, halfWidth } of positioned) {
-    const halfHeight = 9;
-    const boundsAt = ([cx, cy]) => ({ left: cx - halfWidth, right: cx + halfWidth,
-      top: cy - halfHeight, bottom: cy + halfHeight });
+  for (const { group, leader, dot, background, lines, lineHeight, anchor, shape, pin, x, y, halfWidth, halfHeight } of positioned) {
+    const boundsAt = ([cx, cy], padding = 0) => ({ left: cx - halfWidth - padding, right: cx + halfWidth + padding,
+      top: cy - halfHeight - padding, bottom: cy + halfHeight + padding });
     const anchors = positioned.filter(label => label.group !== group);
     const clear = point => {
-      const bounds = boundsAt(point);
+      const bounds = boundsAt(point, 2);
       return bounds.left >= 4 && bounds.right <= rect.width - 4 &&
         bounds.top >= 4 && bounds.bottom <= rect.height - 4 &&
         occupied.every(other => !overlaps(bounds, other)) &&
@@ -132,24 +146,32 @@ function placeLabels({ layer, labels }, box, rect, controls, scale) {
       [-halfWidth, halfWidth].every(dx => [-halfHeight, halfHeight].every(dy =>
         shape.isPointInFill(new DOMPoint(mapX + dx / scale, mapY + dy / scale))));
     // Use an in-country label when it fits, or try nearby callout positions.
-    const position = fitsCountry && clear([x, y]) ? [x, y] :
-      [7, 15, 26, 40, 57, 78, 100, 125].flatMap(gap =>
-        labelDirections.map(([dx, dy]) => [x + dx * (halfWidth + gap), y + dy * (halfHeight + gap)]))
-        .find(clear);
+    const candidates = [7, 15, 26, 40, 57, 78, 100, 125].flatMap(gap =>
+      labelDirections.map(([dx, dy]) => [x + dx * (halfWidth + gap), y + dy * (halfHeight + gap)]));
+    const position = fitsCountry && clear([x, y]) ? [x, y] : candidates.find(clear) ??
+      candidates.map(([cx, cy]) => [
+        Math.max(halfWidth + 6, Math.min(rect.width - halfWidth - 6, cx)),
+        Math.max(halfHeight + 6, Math.min(rect.height - halfHeight - 6, cy)),
+      ]).find(clear);
     if (!position) continue;
 
     const [cx, cy] = position;
-    text.setAttribute('x', cx);
-    text.setAttribute('y', cy);
+    for (const [index, line] of lines.entries()) {
+      line.setAttribute('x', cx);
+      line.setAttribute('y', cy + (index - (lines.length - 1) / 2) * lineHeight);
+    }
+    background.setAttribute('x', cx - halfWidth);
+    background.setAttribute('y', cy - halfHeight);
+    background.setAttribute('width', halfWidth * 2);
+    background.setAttribute('height', halfHeight * 2);
     const distance = Math.max(Math.abs(cx - x) / halfWidth, Math.abs(cy - y) / halfHeight);
-    const leader = distance ? 'visible' : 'hidden';
-    line.setAttribute('visibility', leader);
-    dot.setAttribute('visibility', leader);
+    const leaderVisibility = distance ? 'visible' : 'hidden';
+    leader.setAttribute('visibility', leaderVisibility);
+    dot.setAttribute('visibility', leaderVisibility);
     if (distance) {
-      line.setAttribute('x1', x);
-      line.setAttribute('y1', y);
-      line.setAttribute('x2', cx + (x - cx) / distance);
-      line.setAttribute('y2', cy + (y - cy) / distance);
+      const endX = cx + (x - cx) / distance;
+      const endY = cy + (y - cy) / distance;
+      for (const path of leader.children) path.setAttribute('d', `M ${x} ${y} L ${endX} ${endY}`);
       dot.setAttribute('cx', x);
       dot.setAttribute('cy', y);
     }
