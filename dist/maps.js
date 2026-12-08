@@ -89,8 +89,10 @@ function sizeLabel(text, name, compact) {
 
 function makeLabels(svg, mode, codes, highlight) {
   const layer = document.createElementNS(svgNamespace, 'g');
-  layer.classList.add('map-labels');
+  layer.classList.add('map-annotations');
   layer.setAttribute('aria-hidden', 'true');
+  layer.innerHTML = '<g/><g class="map-labels"/>';
+  const [connectors, names] = layer.children;
   const sortedCodes = [...codes].sort((a, b) =>
     Number(b === highlight) - Number(a === highlight) || atlas.countries[b].name.length - atlas.countries[a].name.length);
   const labels = [];
@@ -100,12 +102,17 @@ function makeLabels(svg, mode, codes, highlight) {
     const [id, , , pin, center] = feature;
     const group = document.createElementNS(svgNamespace, 'g');
     group.classList.toggle('map-label-emphasis', code === highlight);
-    group.innerHTML = '<g class="map-label-leader"><path class="map-label-leader-edge"/><path/></g><circle r="2.5"/><rect class="map-label-background" rx="4"/><text/>';
-    const [leader, dot, background, text] = group.children;
+    group.innerHTML = '<rect class="map-label-background" rx="4"/><text/>';
+    const [background, text] = group.children;
+    const connector = document.createElementNS(svgNamespace, 'g');
+    connector.innerHTML = '<g class="map-label-leader"><path class="map-label-leader-edge"/><path/></g><circle r="2.5"/>';
+    const [leader, dot] = connector.children;
     const shape = document.getElementById(`geo-${mode}-${id}`);
     const anchor = pin ?? (shape ? anchorOnLand(shape, center) : center);
-    layer.append(group);
-    labels.push({ group, leader, dot, background, text, name: atlas.countries[code].name, anchor, shape, pin });
+    // Paint all connectors below all label backgrounds, even when callouts cross.
+    connectors.append(connector);
+    names.append(group);
+    labels.push({ group, connector, leader, dot, background, text, name: atlas.countries[code].name, anchor, shape, pin });
   }
   svg.append(layer);
   return { layer, labels };
@@ -127,7 +134,7 @@ function placeLabels({ layer, labels }, box, rect, controls, scale) {
       ...sizeLabel(label.text, label.name, rect.width < 360) };
   });
 
-  for (const { group, leader, dot, background, lines, lineHeight, anchor, shape, pin, x, y, halfWidth, halfHeight } of positioned) {
+  for (const { group, connector, leader, dot, background, lines, lineHeight, anchor, shape, pin, x, y, halfWidth, halfHeight } of positioned) {
     const boundsAt = ([cx, cy], padding = 0) => ({ left: cx - halfWidth - padding, right: cx + halfWidth + padding,
       top: cy - halfHeight - padding, bottom: cy + halfHeight + padding });
     const anchors = positioned.filter(label => label.group !== group);
@@ -139,6 +146,7 @@ function placeLabels({ layer, labels }, box, rect, controls, scale) {
         anchors.every(other => !overlaps(bounds, boundsAtAnchor(other)));
     };
     group.setAttribute('opacity', '0');
+    connector.setAttribute('visibility', 'hidden');
     if (x < 0 || x > rect.width || y < 0 || y > rect.height) continue;
 
     const [mapX, mapY] = anchor;
@@ -165,10 +173,8 @@ function placeLabels({ layer, labels }, box, rect, controls, scale) {
     background.setAttribute('width', halfWidth * 2);
     background.setAttribute('height', halfHeight * 2);
     const distance = Math.max(Math.abs(cx - x) / halfWidth, Math.abs(cy - y) / halfHeight);
-    const leaderVisibility = distance ? 'visible' : 'hidden';
-    leader.setAttribute('visibility', leaderVisibility);
-    dot.setAttribute('visibility', leaderVisibility);
     if (distance) {
+      connector.setAttribute('visibility', 'visible');
       const endX = cx + (x - cx) / distance;
       const endY = cy + (y - cy) / distance;
       for (const path of leader.children) path.setAttribute('d', `M ${x} ${y} L ${endX} ${endY}`);

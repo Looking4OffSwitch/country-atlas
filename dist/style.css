@@ -352,7 +352,7 @@ progress::-moz-progress-bar { background: var(--progress-fill); border-radius: 9
 .map-pin.map-emphasis .pin-dot, .map-pin.map-revealed .pin-dot { fill: var(--map-hit); stroke: var(--map-hit-edge); stroke-width: 2.4; }
 .map-pin.map-missed .pin-dot { fill: var(--map-miss); stroke: var(--map-miss-edge); stroke-width: 2; }
 .map-pin.map-clickable:hover .pin-dot, .map-pin.map-picked .pin-dot { fill: var(--map-pick); stroke: var(--map-pick-edge); stroke-width: 2; }
-.map-labels {
+.map-annotations {
   /* Treat the label foreground and backing as one palette in auto-dark browsers. */
   color-scheme: only light;
   pointer-events: none;
@@ -375,9 +375,9 @@ progress::-moz-progress-bar { background: var(--progress-fill); border-radius: 9
 .map-labels .map-label-emphasis text { font-weight: 800; }
 .map-label-leader path { fill: none; stroke: var(--label-leader); stroke-width: 1.5px; }
 .map-label-leader .map-label-leader-edge { stroke: var(--label-leader-edge); stroke-width: 3.5px; }
-.map-labels circle { fill: var(--label-paper); stroke: var(--label-edge); stroke-width: 1px; }
+.map-annotations circle { fill: var(--label-paper); stroke: var(--label-edge); stroke-width: 1px; }
 @media (forced-colors: active) {
-  .map-labels {
+  .map-annotations {
     forced-color-adjust: none;
     --label-paper: Canvas;
     --label-emphasis-paper: Canvas;
