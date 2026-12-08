@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f8fc">
+  <meta name="description" content="Learn to identify all 195 countries on a world map with a 30-day curriculum and spaced review.">
+  <title>Country Atlas · Your 30-day geography course</title>
+  <link rel="icon" href="assets/compass.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="top-inner shell">
+      <a class="brand" href="#today" aria-label="Country Atlas, Today">
+        <img src="assets/compass.svg" width="38" height="38" alt="">
+        <span>Country Atlas</span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="#today" data-nav="today">Today</a>
+        <a href="#curriculum" data-nav="curriculum">Curriculum</a>
+        <a href="#progress" data-nav="progress">Progress</a>
+      </nav>
+      <a class="profile" href="#account" data-nav="account">Account</a>
+    </div>
+  </header>
+  <aside id="save-status" class="shell" aria-live="polite" hidden></aside>
+  <main id="main" class="shell" tabindex="-1">
+    <p class="loading" role="status">Loading your atlas…</p>
+  </main>
+  <footer class="shell footer">
+    <span>Country Atlas</span>
+    <a href="#method">How the course works</a>
+  </footer>
+  <noscript>Enable JavaScript to use the interactive map and save your progress.</noscript>
+</body>
+</html>

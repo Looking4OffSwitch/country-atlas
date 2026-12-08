@@ -1,0 +1,13 @@
+services:
+  atlas:
+    build: .
+    environment:
+      TRUST_PROXY: "1"
+    expose:
+      - "3000"
+    volumes:
+      - atlas-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  atlas-data:
