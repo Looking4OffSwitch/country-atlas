@@ -27,3 +27,8 @@ Map data comes from [Natural Earth](https://www.naturalearthdata.com/about/terms
 ## Map readability
 
 Use solid label backgrounds and check the foreground against the label surface at a minimum contrast ratio of 4.5:1. Keep country names as scalable text and retain the lesson’s country list as a second way to read and select them. When changing map styles, check a dense region on desktop and mobile, browser zoom at 200%, and dark and forced colors. Verify that practice feedback reveals the answer and recall prompts stay unlabeled. See [WCAG guidance on minimum contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) and [text resizing](https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html).
+
+## Site usability checks
+
+- Verify the dashboard, curriculum, progress, both quiz modes, results, and account forms at a 320-pixel viewport and with 200% text sizing. Use the theme tokens so text, inputs, and feedback work with the device’s light or dark setting.
+- Use 44-pixel touch targets for navigation, primary actions, and map controls. Check keyboard order from the quiz prompt through the map and answer, and keep focused controls visible. Confirm that swiping the map on touch scrolls the page until the learner turns on **Pan map**.

@@ -29,6 +29,7 @@ let account = null;
 let accountsAvailable = true;
 let accountNotice = '';
 let accountBusy = false;
+let accountDraft = { username: '', importGuest: false };
 let pendingSave = null;
 let attemptedSave = null;
 let saving = null;
@@ -180,7 +181,7 @@ function curriculumView() {
   ];
   return `<div class="page-title"><span class="page-label">YOUR STUDY PLAN</span><h1>30-day curriculum</h1><p>Learn every country by Day 23, then use the final week for cumulative review and the world map test.</p></div>
   <div class="course-banner card"><div class="stat-icon green">${icon('calendar')}</div><div><strong>${days} of 30 days complete</strong>${meter(days, 30, 'Course completion')}</div>${button(lessonButton(currentLesson()), lessonLink(currentLesson()), 'primary')}</div>
-  <div class="filters" aria-label="Filter days">${['All days', ...tabs, 'Review & test'].map(label =>
+  <div class="filters" role="group" aria-label="Filter days">${['All days', ...tabs, 'Review & test'].map(label =>
     `<button type="button" class="filter ${filter === label ? 'active' : ''}" data-action="filter" data-filter="${safe(label)}" aria-pressed="${filter === label}">${safe(label)}</button>`).join('')}</div>
   ${groups.map(([title, range, lessons]) => {
     const visible = lessons.filter(lesson => filter === 'All days' ||
@@ -206,11 +207,6 @@ function progressView() {
     ${statCard({ symbol: 'award', tone: 'amber', label: 'Countries retained', value: retainedCount, denominator: totalCountries, detail: meter(retainedCount, totalCountries, 'Countries retained') })}
   </section>
   <div class="progress-grid">
-    <section class="progress-card card"><h2>By region</h2>${tabs.map(region => {
-      const codes = countryCodes.filter(code => lessonByCountry[code].region === region);
-      const count = codes.filter(practiced).length;
-      return `<div class="region-progress"><div><strong>${region}</strong><span>${count} / ${codes.length} practiced</span></div>${meter(count, codes.length, `${region} countries practiced`)}</div>`;
-    }).join('')}</section>
     <div class="progress-stack">
       <section class="progress-card card"><div class="stat-icon amber">${icon('award')}</div><h2>One-week retention check</h2>
       <p>${checksDue ? `${checksDue} ${checksDue === 1 ? 'country is' : 'countries are'} ready to check.` : 'Countries become eligible a week after you last practiced them, once you’ve answered correctly in both modes.'}</p>
@@ -223,6 +219,11 @@ function progressView() {
       <div class="best-row"><span>Name countries</span><strong>${study.finalBest.name ?? '—'} / 195</strong></div>
       ${button('Open assessment', 'final', 'secondary')}</section>
     </div>
+    <section class="progress-card progress-regions card"><h2>By region</h2>${tabs.map(region => {
+      const codes = countryCodes.filter(code => lessonByCountry[code].region === region);
+      const count = codes.filter(practiced).length;
+      return `<div class="region-progress"><div><strong>${region}</strong><span>${count} / ${codes.length} practiced</span></div>${meter(count, codes.length, `${region} countries practiced`)}</div>`;
+    }).join('')}</section>
   </div>
   <p class="storage-note">${icon('info', 17)} ${account ? `Saving progress to ${safe(account.username)}.` : 'Guest progress is saved in this browser.'}
   <a class="text-link" href="#account">Manage progress</a></p>`;
@@ -246,22 +247,34 @@ function methodView() {
   </article>`;
 }
 
-function mapPanel({ studyMap = false } = {}) {
+function mapPanel({ studyMap = false, selectable = true } = {}) {
+  const label = studyMap ? 'Lesson map' : 'Quiz map';
   return `<div class="map-stage ${studyMap ? 'study-map' : ''}">
-    <svg class="interactive-map" tabindex="0" role="img" aria-label="${studyMap ? 'Interactive lesson map' : 'Interactive quiz map'}. Pan with arrow keys, zoom with plus and minus, and select at the center with Enter."></svg>
-    <span class="map-crosshair" aria-hidden="true"></span>
-    <div class="map-views" role="group" aria-label="Map view">
-      <button type="button" data-map-view="world" aria-pressed="false">Globe</button>
-      <button type="button" data-map-view="flat" aria-pressed="false">Flat</button>
-      <button type="button" data-map-view="pacific" aria-pressed="false" title="Pacific-centered map">Pacific</button>
+    <div class="map-toolbar">
+      <div class="map-views" role="group" aria-label="Map view">
+        <button type="button" data-map-view="world" aria-pressed="false">Globe</button>
+        <button type="button" data-map-view="flat" aria-pressed="false">Flat</button>
+        <button type="button" data-map-view="pacific" aria-pressed="false">Pacific</button>
+      </div>
+      <div class="map-tools" role="group" aria-label="Map controls">
+        <button type="button" data-map="plus" title="Zoom in" aria-label="Zoom in">${icon('plus', 18)}</button>
+        <button type="button" data-map="minus" title="Zoom out" aria-label="Zoom out">${icon('minus', 18)}</button>
+        <button type="button" data-map="reset" title="Reset map view" aria-label="Reset map view">${icon('reset', 17)}</button>
+      </div>
+      <button type="button" class="map-pan-toggle" data-map="pan" aria-pressed="false">Pan map</button>
     </div>
-    <div class="map-tools" aria-label="Map controls">
-      <button type="button" data-map="plus" title="Zoom in" aria-label="Zoom in">${icon('plus', 18)}</button>
-      <button type="button" data-map="minus" title="Zoom out" aria-label="Zoom out">${icon('minus', 18)}</button>
-      <button type="button" data-map="reset" title="Reset map view" aria-label="Reset map view">${icon('reset', 17)}</button>
+    <div class="map-canvas">
+      <svg class="interactive-map" tabindex="0" role="img" aria-label="${label}" aria-describedby="map-instructions keyboard-map-help"></svg>
+      <span class="map-crosshair" aria-hidden="true"></span>
+      <span class="map-credit">Natural Earth</span>
     </div>
-    <span class="map-credit">Natural Earth</span>
+    <span id="keyboard-map-help" class="visually-hidden">Use arrow keys to pan and plus or minus to zoom.${selectable ? ' Press Enter to select the country at the crosshair.' : ''}</span>
   </div>`;
+}
+
+function mapInstructions(task) {
+  return `<p id="map-instructions" class="map-instructions">${icon('info', 16)}
+    <span>${task ? task + ' ' : ''}<span class="map-drag-help">Drag to pan.</span><span class="map-touch-help">Use Pan map to switch between dragging and page scrolling.</span> Use + or − to zoom.</span></p>`;
 }
 
 function lessonView(lesson) {
@@ -276,11 +289,11 @@ function lessonView(lesson) {
   <div class="study-grid">
     <section class="study-panel card"><div class="study-map-heading"><h2>Study the map</h2><span>${lesson.codes.length} countries</span></div>
       ${mapPanel({ studyMap: true })}
-      <p class="map-instructions">${icon('info', 16)} Drag to pan. Use the mouse wheel or + and − to zoom.</p>
+      ${mapInstructions()}
     </section>
     <aside class="study-sidebar card"><h2>Countries in this lesson</h2><p>Select a country to see where it is.</p>
       <div class="country-buttons">${lesson.codes.map(item =>
-      `<button type="button" class="country-button ${item === code ? 'selected' : ''}" data-action="study-country" data-code="${item}" aria-pressed="${item === code}">${icon('pin', 15)}${safe(nameOf(item))}</button>`).join('')}</div>
+      `<button type="button" class="country-button ${item === code ? 'selected' : ''}" data-action="study-country" data-code="${item}" aria-pressed="${item === code}">${icon('pin', 15)}<span>${safe(nameOf(item))}</span></button>`).join('')}</div>
       <div class="geo-hint"><strong>${safe(nameOf(code))}</strong>${hint ? `<p>${hint}</p>` : ''}</div>
       ${button(study.sessions[`day-${lesson.day}`] ? 'Resume quiz' : 'Quiz me', `quiz/day-${lesson.day}`, 'primary', 'target')}
     </aside>
@@ -339,18 +352,19 @@ function quizView(id, session, info) {
     <div><span class="page-label">${info.label}</span><h1>${info.title}</h1></div>
     ${button('Save & exit', info.back, 'secondary', 'close')}
   </div>
-  <div class="quiz-meter"><span>${entry.retry ? 'Retry' : `Question ${count + 1} of ${session.total}`}</span>${meter(count, session.total, 'Questions answered')}<span>${locating ? 'Find on map' : 'Name the country'}</span></div>
+  <div class="quiz-meter"><span>${entry.retry ? 'Retry' : `Question ${count + 1} of ${session.total}`}</span>${meter(count, session.total, 'Questions answered')}</div>
   <div class="quiz-grid">
-    <section class="quiz-map card">
-      ${mapPanel()}
-      <p class="map-instructions">${icon('info', 16)} ${locating ? 'Select a country, then check your answer.' : 'Name the highlighted shape or marker.'} Use the mouse wheel or + and − to zoom.</p>
+    <section class="question-prompt card">
+      <p class="question-label">${locating ? 'Find on the map' : 'Name the country'}</p>
+      <h2 id="quiz-prompt" tabindex="-1">${locating ? locationName : 'Which country is highlighted?'}</h2>
     </section>
-    <section class="question-card card">
-      <div class="stat-icon ${locating ? 'green' : 'blue'}">${icon(locating ? 'pin' : 'type')}</div>
-      <span class="question-label">${locating ? 'FIND ON THE MAP' : 'NAME THE COUNTRY'}</span>
-      <h2>${locating ? locationName : 'Which country is highlighted?'}</h2>
-      ${feedback ? `<div class="feedback ${session.exam ? 'recorded' : feedback.correct ? 'right' : 'wrong'}" role="status">
-        <strong>${session.exam ? 'Answer recorded' : feedback.correct ? `Correct · ${locationName}` : id === 'baseline' ? locationName : `Answer: ${locationName}`}</strong>
+    <section class="quiz-map card" aria-label="Map and controls">
+      ${mapPanel({ selectable: locating && !feedback })}
+      ${mapInstructions(locating ? 'Select a country, then check your answer.' : 'Look for the highlighted country or marker.')}
+    </section>
+    <section class="question-card card" aria-label="${feedback ? 'Answer feedback' : 'Your answer'}">
+      ${feedback ? `<div class="feedback" tabindex="-1" data-tone="${session.exam ? 'recorded' : feedback.correct ? 'right' : 'wrong'}">
+        <strong>${session.exam ? 'Answer recorded' : feedback.correct ? `Correct · ${locationName}` : `Answer: ${locationName}`}</strong>
         ${!session.exam && !feedback.correct && feedback.selection ? `<p>You selected ${safe(nameOf(feedback.selection))}.</p>` : ''}
         ${!session.exam && id !== 'baseline' && geographicHints[entry.code] ? `<p>${geographicHints[entry.code]}</p>` : ''}
         </div>${action(session.index + 1 === session.questions.length ? 'See results' : 'Next question', 'next')}`
@@ -405,7 +419,7 @@ function accountView(section) {
   const resetting = section === 'reset';
   const hasGuestProgress = Object.values(study).some(value =>
     value && typeof value === 'object' && Object.keys(value).length > 0);
-  const notice = accountNotice ? `<p role="status">${safe(accountNotice)}</p>` : '';
+  const notice = accountNotice ? `<p id="account-notice" tabindex="-1">${safe(accountNotice)}</p>` : '';
   if (resetting) return `<div class="page-title"><h1>Reset progress</h1></div>
     <section class="account-card progress-card card">${notice}
     <p>This clears ${account ? `progress for <strong>${safe(account.username)}</strong> on every device` : 'guest progress in this browser'}, including quiz results, saved sessions, and retention checks. This can’t be undone.</p>
@@ -420,12 +434,12 @@ function accountView(section) {
     <section class="account-card progress-card card">${notice}
     <form id="account-form" data-mode="${creating ? 'register' : 'login'}">
       <label for="username">Username</label>
-      <input id="username" name="username" required minlength="3" maxlength="32" pattern="[a-zA-Z0-9][a-zA-Z0-9_\\-]{2,31}" autocapitalize="none" autocomplete="username">
-      <small>3–32 letters, numbers, hyphens, or underscores. Begin with a letter or number.</small>
+      <input id="username" name="username" value="${safe(accountDraft.username)}" required minlength="3" maxlength="32" pattern="[a-zA-Z0-9][a-zA-Z0-9_\\-]{2,31}" autocapitalize="none" autocomplete="username" ${creating ? 'aria-describedby="username-rules"' : ''}>
+      ${creating ? '<small id="username-rules">3–32 letters, numbers, hyphens, or underscores. Begin with a letter or number.</small>' : ''}
       <label for="passphrase">Passphrase</label>
-      <input id="passphrase" name="password" type="password" required maxlength="128" ${creating ? 'minlength="15" autocomplete="new-password"' : 'autocomplete="current-password"'}>
-      ${creating ? '<small>Use at least 15 characters.</small>' : ''}
-      ${creating && hasGuestProgress ? '<label class="account-checkbox"><input name="import" type="checkbox"> Copy guest progress from this browser</label>' : ''}
+      <input id="passphrase" name="password" type="password" required maxlength="128" ${creating ? 'minlength="15" autocomplete="new-password" aria-describedby="passphrase-rules"' : 'autocomplete="current-password"'}>
+      ${creating ? '<small id="passphrase-rules">Use at least 15 characters.</small>' : ''}
+      ${creating && hasGuestProgress ? `<label class="account-checkbox"><input name="import" type="checkbox" ${accountDraft.importGuest ? 'checked' : ''}> Copy guest progress from this browser</label>` : ''}
       <div class="account-actions"><button type="submit" class="button primary">${creating ? 'Create account' : 'Sign in'}</button>
       ${button(creating ? 'Sign in' : 'Create an account', creating ? 'account' : 'account/new', 'secondary')}</div>
     </form></section>`;
@@ -486,6 +500,7 @@ function useAccount(data) {
   attemptedSave = null;
   saveError = null;
   savedLocally = true;
+  accountDraft = { username: '', importGuest: false };
   pick = '';
   studySelection = '';
   showSaveError();
@@ -495,6 +510,7 @@ async function accountAction(callback) {
   if (accountBusy) return;
   accountBusy = true;
   main.inert = true;
+  main.setAttribute('aria-busy', 'true');
   accountNotice = '';
   try {
     await callback();
@@ -503,6 +519,7 @@ async function accountAction(callback) {
   } finally {
     accountBusy = false;
     main.inert = false;
+    main.removeAttribute('aria-busy');
     render({ focus: true });
   }
 }
@@ -529,6 +546,7 @@ function render({ focus = false } = {}) {
         if (lesson.codes.includes(code)) {
           studySelection = code;
           render();
+          main.querySelector('.interactive-map')?.focus({ preventScroll: true });
         }
       },
     };
@@ -566,7 +584,9 @@ function render({ focus = false } = {}) {
   } else markup = missingView();
 
   main.innerHTML = `${!savedLocally ? '<p class="storage-warning" role="alert">Your browser couldn’t save progress. Keep this tab open to continue the current session.</p>' : ''}${markup}`;
-  const navPage = ['final', 'lesson'].includes(page) ? 'curriculum' : page;
+  const navPage = ['quiz', 'results'].includes(page)
+    ? ['review', 'retention'].includes(id) ? 'progress' : id === 'baseline' ? 'today' : 'curriculum'
+    : ['final', 'lesson'].includes(page) ? 'curriculum' : page;
   for (const link of document.querySelectorAll('[data-nav]')) {
     if (link.dataset.nav === navPage) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -588,7 +608,15 @@ function render({ focus = false } = {}) {
     });
     if (pick && attachMap.onPick) attachMap.onPick(pick);
   }
-  if (focus) main.focus({ preventScroll: true });
+  const title = main.querySelector('h1');
+  if (title) {
+    document.title = page === 'today' ? 'Country Atlas · Your 30-day geography course' : title.textContent + ' · Country Atlas';
+    title.tabIndex = -1;
+  }
+  if (focus) {
+    const notice = main.querySelector('#account-notice');
+    (notice ?? title ?? main).focus({ preventScroll: !notice });
+  }
 }
 
 function answer(skip, typedName = '') {
@@ -604,7 +632,7 @@ function answer(skip, typedName = '') {
   persist();
   pick = '';
   render();
-  main.querySelector('[data-action="next"]')?.focus();
+  main.querySelector('.feedback')?.focus();
 }
 
 document.querySelector('.skip-link').addEventListener('click', event => {
@@ -633,6 +661,7 @@ main.addEventListener('submit', event => {
     event.preventDefault();
     const form = event.target;
     const values = new FormData(form);
+    accountDraft = { username: values.get('username'), importGuest: values.has('import') };
     void accountAction(async () => {
       const body = { username: values.get('username'), password: values.get('password') };
       if (form.dataset.mode === 'register' && values.has('import')) body.progress = study;
@@ -679,7 +708,11 @@ main.addEventListener('click', event => {
   } else if (action === 'study-country') {
     studySelection = code;
     render();
-    main.querySelector('.country-button.selected')?.focus();
+    if (event.detail > 0 && matchMedia('(max-width: 760px)').matches) {
+      main.querySelector('.interactive-map')?.focus();
+    } else {
+      main.querySelector('.country-button.selected')?.focus();
+    }
   } else if (action === 'skip') answer(true);
   else if (action === 'next') {
     const [, id] = activeRoute();
@@ -694,7 +727,7 @@ main.addEventListener('click', event => {
     } else {
       persist();
       render();
-      main.querySelector('#country-answer, .interactive-map')?.focus({ preventScroll: true });
+      main.querySelector('#quiz-prompt')?.focus();
     }
   }
 });

@@ -201,6 +201,7 @@ function geoMarkup(mode, { targets = [], markers = true, revealed = '', picked =
   const pins = markers ? shapes.filter(([, , , marker]) => marker).map(([, code, , [x, y]]) =>
     `<g class="map-pin ${classFor(code)}" ${dataFor(code)} transform="translate(${x} ${y})">
        <circle class="pin-hit" r="10"/>
+       <circle class="pin-ring" r="6"/>
        <circle class="pin-dot" r="5"/>
      </g>`).join('') : '';
   return `<use class="map-grid" href="#${mode}-grid"/><g class="map-land">${polygons}</g><g class="map-pins">${pins}</g>`;
@@ -231,7 +232,7 @@ export function mountMap(svg, { day, mode, highlight, reveal, miss, targets, lab
   let drag;
   let blockClick = false;
   const stage = svg.closest('.map-stage');
-  const labelObstacles = Array.from(stage.querySelectorAll('.map-views, .map-tools, .map-credit'));
+  const labelObstacles = Array.from(stage.querySelectorAll('.map-credit'));
 
   const render = () => {
     svg.setAttribute('viewBox', box.join(' '));
@@ -239,6 +240,7 @@ export function mountMap(svg, { day, mode, highlight, reveal, miss, targets, lab
     const scale = Math.min(rect.width / box[2], rect.height / box[3]);
     if (!scale) return;
     for (const dot of svg.querySelectorAll('.pin-dot')) dot.setAttribute('r', 3.2 / scale);
+    for (const ring of svg.querySelectorAll('.pin-ring')) ring.setAttribute('r', 6.5 / scale);
     for (const hit of svg.querySelectorAll('.pin-hit')) hit.setAttribute('r', 7 / scale);
     if (labelLayer) placeLabels(labelLayer, box, rect, labelObstacles, scale);
   };
@@ -281,8 +283,13 @@ export function mountMap(svg, { day, mode, highlight, reveal, miss, targets, lab
     box = [...viewport];
     render();
   };
+  const panToggle = stage.querySelector('[data-map="pan"]');
+  panToggle.onclick = () => {
+    const panningEnabled = stage.classList.toggle('is-pannable');
+    panToggle.setAttribute('aria-pressed', panningEnabled);
+  };
   svg.addEventListener('wheel', event => {
-    if (event.ctrlKey || event.metaKey || !event.deltaY) return;
+    if (document.activeElement !== svg || event.ctrlKey || event.metaKey || !event.deltaY) return;
     const matrix = svg.getScreenCTM();
     if (!matrix) return;
 
@@ -296,6 +303,7 @@ export function mountMap(svg, { day, mode, highlight, reveal, miss, targets, lab
   svg.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0) return;
     blockClick = false;
+    if (event.pointerType === 'touch' && !stage.classList.contains('is-pannable')) return;
     drag = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY };
   });
   svg.addEventListener('pointermove', event => {
@@ -311,13 +319,16 @@ export function mountMap(svg, { day, mode, highlight, reveal, miss, targets, lab
     drag.x = event.clientX;
     drag.y = event.clientY;
   });
-  const endDrag = () => {
+  const endDrag = event => {
+    if (event.pointerId !== drag?.id) return;
     drag = null;
     svg.classList.remove('panning');
   };
   svg.addEventListener('pointerup', endDrag);
   svg.addEventListener('pointercancel', endDrag);
-  svg.addEventListener('lostpointercapture', endDrag);
+  svg.addEventListener('lostpointercapture', event => {
+    if (event.target === svg) endDrag(event);
+  });
   svg.addEventListener('click', event => {
     if (blockClick) {
       blockClick = false;
@@ -332,12 +343,12 @@ export function mountMap(svg, { day, mode, highlight, reveal, miss, targets, lab
       ArrowLeft: () => move(-step, 0), ArrowRight: () => move(step, 0),
       ArrowUp: () => move(0, -step), ArrowDown: () => move(0, step),
       '+': () => scaleAround(.68), '=': () => scaleAround(.68), '-': () => scaleAround(1.48),
-      Enter: () => {
+      Enter: onPick && (() => {
         const rect = svg.getBoundingClientRect();
         const code = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
           ?.closest('[data-code]')?.dataset.code;
         if (code) onPick?.(code);
-      },
+      }),
     };
     if (keys[event.key]) {
       event.preventDefault();
